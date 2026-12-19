@@ -39,10 +39,11 @@ pub struct Settings {
 
 impl Settings {
     pub fn defaults(catalog: &Catalog) -> Self {
+        let languages = LanguagePolicy::default();
         Self {
-            languages: LanguagePolicy::default(),
+            asr_model: catalog.default_asr(&languages.spoken).to_string(),
+            languages,
             glossary: Glossary::default(),
-            asr_model: catalog.defaults.asr.clone(),
             mt_model: catalog.defaults.mt.clone(),
             clear_on_start: false,
             save_face_to_face: false,
@@ -51,6 +52,20 @@ impl Settings {
             auto_record: false,
             ui_language: None,
         }
+    }
+
+    /// Switches to the new spoken languages' default recognizer when the
+    /// languages change and the recognizer was the old ones' default, so a
+    /// recognizer the user chose stays chosen.
+    pub fn follow_language_default(mut self, old: &Settings, catalog: &Catalog) -> Self {
+        let (before, after) = (&old.languages.spoken, &self.languages.spoken);
+        if before != after
+            && self.asr_model == old.asr_model
+            && old.asr_model == catalog.default_asr(before)
+        {
+            self.asr_model = catalog.default_asr(after).to_string();
+        }
+        self
     }
 
     /// The saved settings, or the defaults when there are none or they no
@@ -120,6 +135,40 @@ mod tests {
         s.save(&p).unwrap();
         assert_eq!(Settings::load(&p, c), s);
         std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn the_recognizer_follows_the_spoken_languages_until_one_is_chosen() {
+        let c = Catalog::builtin();
+        let ja = Spoken::One(Lang::parse("ja").unwrap());
+        let old = Settings::defaults(c);
+        let mut new = old.clone();
+        new.languages.spoken = ja.clone();
+        assert_eq!(
+            new.follow_language_default(&old, c).asr_model,
+            "haas-ja-v1.5-q8_0"
+        );
+
+        let mut chosen = old.clone();
+        chosen.asr_model = "haas-ja-v1.0-q4_k".into();
+        let mut new = chosen.clone();
+        new.languages.spoken = ja;
+        assert_eq!(
+            new.follow_language_default(&chosen, c).asr_model,
+            "haas-ja-v1.0-q4_k"
+        );
+    }
+
+    #[test]
+    fn choosing_a_recognizer_is_not_undone_by_the_language_default() {
+        let c = Catalog::builtin();
+        let old = Settings::defaults(c);
+        let mut new = old.clone();
+        new.asr_model = "haas-ja-v1.0-q8_0".into();
+        assert_eq!(
+            new.follow_language_default(&old, c).asr_model,
+            "haas-ja-v1.0-q8_0"
+        );
     }
 
     #[test]

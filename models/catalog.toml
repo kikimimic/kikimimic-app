@@ -5,6 +5,9 @@
 
 [defaults]
 asr = "whisper-large-v3-turbo-q8_0"
+# Japanese alone streams with Haas v1.5: steadier live text than Whisper's
+# re-decoded windows, at a fraction of the compute.
+asr_by_language = { ja = "haas-ja-v1.5-q8_0" }
 mt = "qwen3-4b-instruct-2507-q4_k_m"
 
 [[model]]

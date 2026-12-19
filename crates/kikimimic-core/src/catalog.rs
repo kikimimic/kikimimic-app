@@ -66,6 +66,9 @@ impl ModelEntry {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Defaults {
     pub asr: String,
+    /// The recognizer for one spoken language, by its code, over `asr`.
+    #[serde(default)]
+    pub asr_by_language: BTreeMap<String, String>,
     pub mt: Option<String>,
 }
 
@@ -98,6 +101,15 @@ impl Catalog {
 
     pub fn models(&self) -> &[ModelEntry] {
         &self.models
+    }
+
+    /// The recognizer a new user speaking `spoken` starts with.
+    pub fn default_asr(&self, spoken: &Spoken) -> &str {
+        let by_language = match spoken {
+            Spoken::One(lang) => self.defaults.asr_by_language.get(lang.as_str()),
+            Spoken::Two(..) => None,
+        };
+        by_language.unwrap_or(&self.defaults.asr)
     }
 
     /// The recognizer word timing runs on: `selected` when it can time words,
@@ -161,6 +173,17 @@ impl Catalog {
                 self.defaults.asr
             ));
         }
+        for (lang, id) in &self.defaults.asr_by_language {
+            let hears = self.get(id).is_some_and(|m| {
+                m.kind == ModelKind::Asr
+                    && (m.languages.is_empty() || m.languages.iter().any(|l| l.as_str() == lang))
+            });
+            if !hears {
+                return Err(format!(
+                    "default asr for {lang}, {id}, is not an asr model hearing it"
+                ));
+            }
+        }
         if let Some(mt) = &self.defaults.mt {
             if kind_of(mt) != Some(ModelKind::Mt) {
                 return Err(format!("default mt {mt} is not an mt model"));
@@ -212,6 +235,21 @@ mod tests {
         assert_eq!(unheard("haas-ja-v1.0-q8_0"), ["en"]);
         assert_eq!(unheard("haas-ja-v1.0-q4_k"), ["en"]);
         assert!(unheard("whisper-large-v3-turbo-q8_0").is_empty());
+    }
+
+    #[test]
+    fn japanese_alone_defaults_to_streaming_haas_and_anything_else_to_whisper() {
+        let c = Catalog::builtin();
+        let lang = |code| Lang::parse(code).unwrap();
+        assert_eq!(c.default_asr(&Spoken::One(lang("ja"))), "haas-ja-v1.5-q8_0");
+        assert_eq!(
+            c.default_asr(&Spoken::Two(lang("ja"), lang("en"))),
+            "whisper-large-v3-turbo-q8_0"
+        );
+        assert_eq!(
+            c.default_asr(&Spoken::One(lang("en"))),
+            "whisper-large-v3-turbo-q8_0"
+        );
     }
 
     #[test]
