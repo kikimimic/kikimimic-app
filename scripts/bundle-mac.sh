@@ -34,8 +34,8 @@ echo "==> translation backend (cdylib)"
 cargo build --release -p kikimimic-mt-llama-dylib
 
 echo "==> libspeech (speech.cpp)"
-speech_version="0.10.1"
-speech_sha256="ff24f6f58c9d2dedb01caa88ba043ae845c76eff228e4cbfae5de749174404c1"
+speech_version="0.20.0"
+speech_sha256="51a42cc2b0ad5e084de9f82d9d382af9b777bfeb4f7f058c7fcbc1607940be3a"
 speech_zip="target/speech-${speech_version}-macos-arm64-metal.zip"
 speech_dir="target/speech-${speech_version}"
 speech_dylib="libspeech.4.dylib"
