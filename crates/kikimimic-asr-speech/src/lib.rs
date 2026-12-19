@@ -8,6 +8,10 @@
 //! checked by the ignored real-model test; what is unit-tested is finding the
 //! library, which differs between a checkout and a bundled `.app`.
 
+mod stream;
+
+pub use stream::{factory as streaming_factory, StreamingHaas};
+
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
 
@@ -44,6 +48,9 @@ type CountFn = unsafe extern "C" fn(*const c_void) -> usize;
 type SegmentFn =
     unsafe extern "C" fn(*const c_void, usize, *mut f64, *mut f64, *mut *const c_char) -> Status;
 type LastErrorFn = unsafe extern "C" fn() -> *const c_char;
+type StreamStartFn = unsafe extern "C" fn(*const c_void, c_int, *mut *mut c_void) -> Status;
+type StreamPushFn = unsafe extern "C" fn(*mut c_void, *const f32, usize) -> Status;
+type StreamTextFn = unsafe extern "C" fn(*const c_void) -> *const c_char;
 
 /// The libspeech file name for API major 4 on this platform.
 pub const fn dylib_name() -> &'static str {
@@ -116,6 +123,7 @@ pub fn find_dylib() -> Result<PathBuf> {
 }
 
 /// The exported functions, copied out of the loaded library.
+#[derive(Clone, Copy)]
 struct Api {
     model_free: FreeFn,
     request_new: RequestNewFn,
@@ -129,6 +137,12 @@ struct Api {
     segment_count: CountFn,
     segment: SegmentFn,
     last_error: LastErrorFn,
+    stream_start: StreamStartFn,
+    stream_free: FreeFn,
+    stream_push: StreamPushFn,
+    stream_end: TranscribeFn,
+    stream_text: StreamTextFn,
+    stream_result: ResultFn,
 }
 
 impl Api {
@@ -182,6 +196,12 @@ impl SpeechModel {
                 segment_count: *lib.get(b"speech_result_segment_count")?,
                 segment: *lib.get(b"speech_result_segment")?,
                 last_error: *lib.get(b"speech_last_error")?,
+                stream_start: *lib.get(b"speech_transcription_start")?,
+                stream_free: *lib.get(b"speech_transcription_free")?,
+                stream_push: *lib.get(b"speech_transcription_push")?,
+                stream_end: *lib.get(b"speech_transcription_end")?,
+                stream_text: *lib.get(b"speech_transcription_text")?,
+                stream_result: *lib.get(b"speech_transcription_result")?,
             };
             let mut model = std::ptr::null_mut();
             let status = load(path.as_ptr(), std::ptr::null(), &mut model);
@@ -336,6 +356,14 @@ pub fn check_options(options: &toml::Table) -> Result<(), String> {
 pub fn factory(
     req: &kikimimic_core::engine::LoadRequest<'_>,
 ) -> Result<Box<dyn kikimimic_core::engine::AsrEngine>> {
+    let (asr, vad) = model_paths(req)?;
+    Ok(Box::new(load(asr, vad)?))
+}
+
+/// The Haas model's path and its Silero VAD's.
+fn model_paths<'a>(
+    req: &'a kikimimic_core::engine::LoadRequest<'_>,
+) -> Result<(&'a Path, &'a str)> {
     use kikimimic_core::catalog::ModelKind;
     let path = |kind| {
         req.files
@@ -345,7 +373,7 @@ pub fn factory(
     let vad = path(ModelKind::Vad)?
         .to_str()
         .context("VAD path is not UTF-8")?;
-    Ok(Box::new(load(path(ModelKind::Asr)?, vad)?))
+    Ok((path(ModelKind::Asr)?, vad))
 }
 
 #[cfg(test)]

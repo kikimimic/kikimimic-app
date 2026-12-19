@@ -5,6 +5,9 @@
 
 [defaults]
 asr = "whisper-large-v3-turbo-q8_0"
+# Japanese alone streams with Haas v1.5: steadier live text than Whisper's
+# re-decoded windows, at a fraction of the compute.
+asr_by_language = { ja = "haas-ja-v1.5-q8_0" }
 mt = "qwen3-4b-instruct-2507-q4_k_m"
 
 [[model]]
@@ -17,6 +20,28 @@ license = { name = "MIT", url = "https://github.com/openai/whisper/blob/main/LIC
 # q8_0, not q5_0: on Metal q5_0 decodes slower (docs/step0-results.md).
 requires = ["silero-vad-v5.1.2"]
 files = [{ name = "ggml-large-v3-turbo-q8_0.bin", url = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin", sha256 = "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1", bytes = 874188075 }]
+
+[[model]]
+id = "haas-ja-v1.5-q8_0"
+kind = "asr"
+engine = "speech-streaming"
+title = "Haas ja v1.5 (Q8_0, streaming)"
+license = { name = "Apache-2.0", url = "https://huggingface.co/sakasegawa/Haas-ja-v1.5-GGUF/blob/main/LICENSE" }
+# Streams natively in speech.cpp 0.20.0 or later: words settle ~0.8 s after
+# they are spoken and never change. Silero VAD cuts the stream into utterances.
+languages = ["ja"]
+requires = ["silero-vad-v5.1.2"]
+files = [{ name = "Haas-629M-ja-v1.5-Q8_0.gguf", url = "https://huggingface.co/sakasegawa/Haas-ja-v1.5-GGUF/resolve/main/Haas-629M-ja-v1.5-Q8_0.gguf", sha256 = "33e969d6609e7f511b2bdadbbe32630ce86ec68f179c9d8ee51639d07aea294b", bytes = 683840800 }]
+
+[[model]]
+id = "haas-ja-v1.5-q4_k"
+kind = "asr"
+engine = "speech-streaming"
+title = "Haas ja v1.5 (Q4_K, streaming)"
+license = { name = "Apache-2.0", url = "https://huggingface.co/sakasegawa/Haas-ja-v1.5-GGUF/blob/main/LICENSE" }
+languages = ["ja"]
+requires = ["silero-vad-v5.1.2"]
+files = [{ name = "Haas-629M-ja-v1.5-Q4_K.gguf", url = "https://huggingface.co/sakasegawa/Haas-ja-v1.5-GGUF/resolve/main/Haas-629M-ja-v1.5-Q4_K.gguf", sha256 = "7b3070e07c37450d1d66a9bf90d7edb7d753e653aa2f40038f57bb9fed594daf", bytes = 379360544 }]
 
 [[model]]
 id = "haas-ja-v1.0-q8_0"

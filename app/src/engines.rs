@@ -16,6 +16,11 @@ pub fn registry() -> EngineRegistry {
         kikimimic_asr_speech::factory,
     );
     r.asr(
+        "speech-streaming",
+        kikimimic_asr_speech::check_options,
+        kikimimic_asr_speech::streaming_factory,
+    );
+    r.asr(
         "apple-speech",
         kikimimic_asr_apple::check_options,
         kikimimic_asr_apple::factory,

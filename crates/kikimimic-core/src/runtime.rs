@@ -218,10 +218,12 @@ impl Kikimimic {
         self.settings.lock().unwrap().clone()
     }
 
-    /// Validate, persist, and apply. Languages and glossary take effect from
+    /// Validate, persist, and apply. A change of spoken languages also moves
+    /// a default recognizer to the new languages' default. Languages and glossary take effect from
     /// the next utterance; a different recognition model from the next
     /// session, a different translation model from the next sentence.
     pub fn update_settings(&self, new: Settings) -> Result<(), String> {
+        let new = new.follow_language_default(&self.settings.lock().unwrap(), self.store.catalog());
         new.validate(self.store.catalog())?;
         new.save(&self.settings_path)?;
         let old = std::mem::replace(&mut *self.settings.lock().unwrap(), new.clone());

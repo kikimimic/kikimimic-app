@@ -30,6 +30,7 @@
 | モデル | 用途 | ライセンス |
 |---|---|---|
 | Whisper large-v3-turbo（q8_0）＋ Silero VAD | 文字起こし（既定） | MIT |
+| Haas ja v1.5（Q8_0、Q4_K）＋ Silero VAD | 文字起こし（任意、日本語のみ。ネイティブにストリーミングし、話してから約0.8秒で文字が確定する。speech.cpp で動く） | Apache-2.0 |
 | Haas ja v1.0（Q8_0、Q4_K）＋ Silero VAD | 文字起こし（任意、日本語のみ。speech.cpp で動き、`scripts/bundle-mac.sh` が `libspeech` として同梱） | Apache-2.0 |
 | macOS 標準の音声認識（SpeechAnalyzer） | 文字起こし（macOS 26 以降。ダウンロード不要。話される言語の1つ目だけを聞く） | macOS の一部 |
 | Qwen3 4B Instruct 2507（Q4_K_M） | 翻訳（既定） | Apache-2.0 |
