@@ -35,7 +35,15 @@ pub struct Settings {
     /// The app's own wording: "en" or "ja"; `None` follows the OS.
     #[serde(default)]
     pub ui_language: Option<String>,
+    /// Which one-time moves [`Settings::load`] has applied; files saved
+    /// before it existed read as 0.
+    #[serde(default)]
+    pub version: u32,
 }
+
+/// 1: a Japanese-only user still on the catalog's default recognizer moves
+/// to the Japanese default (Haas v1.5), which did not exist before.
+const VERSION: u32 = 1;
 
 impl Settings {
     pub fn defaults(catalog: &Catalog) -> Self {
@@ -51,6 +59,7 @@ impl Settings {
             agent: None,
             auto_record: false,
             ui_language: None,
+            version: VERSION,
         }
     }
 
@@ -75,7 +84,18 @@ impl Settings {
             .ok()
             .and_then(|text| toml::from_str::<Self>(&text).ok())
             .filter(|s| s.validate(catalog).is_ok())
+            .map(|s| s.migrate(catalog))
             .unwrap_or_else(|| Self::defaults(catalog))
+    }
+
+    /// Not saved here: until the next save it is redone on each load, to
+    /// the same result.
+    fn migrate(mut self, catalog: &Catalog) -> Self {
+        if self.version < 1 && self.asr_model == catalog.defaults.asr {
+            self.asr_model = catalog.default_asr(&self.languages.spoken).to_string();
+        }
+        self.version = VERSION;
+        self
     }
 
     pub fn validate(&self, catalog: &Catalog) -> Result<(), String> {
@@ -169,6 +189,54 @@ mod tests {
             new.follow_language_default(&old, c).asr_model,
             "haas-ja-v1.0-q8_0"
         );
+    }
+
+    /// Settings saved before Haas v1.5 was the Japanese default.
+    fn saved_before_haas_v15(spoken: &str, asr: &str) -> String {
+        format!(
+            "asr_model = \"{asr}\"\n[languages]\nspoken = {spoken}\ntarget = \"ja\"\nmutual = false\n"
+        )
+    }
+
+    #[test]
+    fn a_japanese_only_user_on_whisper_moves_to_haas_v15_once() {
+        let c = Catalog::builtin();
+        let p = path("migrate-ja");
+        std::fs::write(
+            &p,
+            saved_before_haas_v15("[\"ja\"]", "whisper-large-v3-turbo-q8_0"),
+        )
+        .unwrap();
+        let s = Settings::load(&p, c);
+        assert_eq!(s.asr_model, "haas-ja-v1.5-q8_0");
+
+        let mut back = s;
+        back.asr_model = "whisper-large-v3-turbo-q8_0".into();
+        back.save(&p).unwrap();
+        assert_eq!(
+            Settings::load(&p, c).asr_model,
+            "whisper-large-v3-turbo-q8_0",
+            "choosing Whisper again after the move sticks"
+        );
+        std::fs::remove_file(p).unwrap();
+    }
+
+    #[test]
+    fn the_move_spares_other_languages_and_other_recognizers() {
+        let c = Catalog::builtin();
+        for (label, spoken, asr) in [
+            (
+                "migrate-jaen",
+                "[\"ja\", \"en\"]",
+                "whisper-large-v3-turbo-q8_0",
+            ),
+            ("migrate-haas10", "[\"ja\"]", "haas-ja-v1.0-q4_k"),
+        ] {
+            let p = path(label);
+            std::fs::write(&p, saved_before_haas_v15(spoken, asr)).unwrap();
+            assert_eq!(Settings::load(&p, c).asr_model, asr, "{label}");
+            std::fs::remove_file(p).unwrap();
+        }
     }
 
     #[test]
