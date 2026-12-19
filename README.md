@@ -37,6 +37,7 @@ shows its license first.
 | Model | Use | License |
 |---|---|---|
 | Whisper large-v3-turbo (q8_0) + Silero VAD | Recognition (default) | MIT |
+| Haas ja v1.5 (Q8_0, Q4_K) + Silero VAD | Recognition (optional, Japanese only; streams natively, words settle about 0.8 s after they are spoken; runs in speech.cpp) | Apache-2.0 |
 | Haas ja v1.0 (Q8_0, Q4_K) + Silero VAD | Recognition (optional, Japanese only; runs in speech.cpp, which `scripts/bundle-mac.sh` bundles as `libspeech`) | Apache-2.0 |
 | macOS Speech Recognition (SpeechAnalyzer) | Recognition (macOS 26+, nothing to download; listens in the first spoken language) | Part of macOS |
 | Qwen3 4B Instruct 2507 (Q4_K_M) | Translation (default) | Apache-2.0 |
